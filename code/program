@@ -1,0 +1,111 @@
+#define BLYNK_TEMPLATE_NAME "Smart dust Bin"
+#define BLYNK_AUTH_TOKEN "Zj1OC7F-QYFdwbAyJ6K5kTd19cDcjkP4"
+#define BLYNK_TEMPLATE_ID "TMPL3FWv3U3na"  
+#include <WiFi.h> 
+#include <BlynkSimpleEsp32.h> 
+#include <ESP32Servo.h> 
+#include <Wire.h> 
+#include <Adafruit_GFX.h> 
+#include <Adafruit_SSD1306.h> 
+char ssid[] = "Shoaib"; 
+char pass[] = "123456789"; 
+// Pins 
+#define TRIG_PIN 5 
+#define ECHO_PIN 18 
+#define SERVO_PIN 13 
+Servo lidServo; 
+#define SCREEN_WIDTH 128 
+#define SCREEN_HEIGHT 64 
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, -1); 
+bool lidOpen = false; 
+BlynkTimer timer; 
+void sendSensor() 
+{ 
+long duration; 
+float distance; 
+digitalWrite(TRIG_PIN, LOW); 
+delayMicroseconds(2); 
+digitalWrite(TRIG_PIN, HIGH); 
+delayMicroseconds(10); 
+digitalWrite(TRIG_PIN, LOW); 
+duration = pulseIn(ECHO_PIN, HIGH); 
+distance = duration * 0.0343 / 2; 
+Serial.print("Distance : "); 
+Serial.println(distance); 
+// OLED 
+display.clearDisplay(); 
+display.setTextSize(2); 
+display.setCursor(0,0); 
+display.print(distance); 
+display.println(" cm"); 
+ 
+  display.setTextSize(1); 
+ 
+  if(distance <=20 && distance>0) 
+  { 
+      lidServo.write(90); 
+      lidOpen=true; 
+ 
+      display.setCursor(0,35); 
+      display.println("Lid : OPEN"); 
+ 
+      Blynk.virtualWrite(V1,"OPEN"); 
+  } 
+  else 
+  { 
+      lidServo.write(0); 
+      lidOpen=false; 
+ 
+      display.setCursor(0,35); 
+      display.println("Lid : CLOSED"); 
+ 
+      Blynk.virtualWrite(V1,"CLOSED"); 
+  } 
+ 
+  display.display(); 
+ 
+  Blynk.virtualWrite(V0,distance); 
+} 
+ 
+void setup() 
+{ 
+  Serial.begin(115200); 
+ 
+  pinMode(TRIG_PIN,OUTPUT); 
+  pinMode(ECHO_PIN,INPUT); 
+ 
+  lidServo.setPeriodHertz(50); 
+  lidServo.attach(SERVO_PIN,500,2400); 
+ 
+  lidServo.write(0); 
+ 
+  Wire.begin(21,22); 
+ 
+  if(!display.begin(SSD1306_SWITCHCAPVCC,0x3C)) 
+  { 
+    Serial.println("OLED Failed"); 
+    while(1); 
+  } 
+ 
+  display.clearDisplay(); 
+  display.setTextSize(2); 
+  display.setCursor(10,20); 
+  display.println("Dustbin"); 
+  display.display(); 
+ 
+  WiFi.begin(ssid,pass); 
+ 
+  while(WiFi.status()!=WL_CONNECTED) 
+{ 
+delay(500); 
+Serial.print("."); 
+} 
+Serial.println("WiFi Connected"); 
+Blynk.begin(BLYNK_AUTH_TOKEN,ssid,pass); 
+timer.setInterval(1000L,sendSensor); 
+} 
+void loop() 
+{  
+Blynk.run(); 
+timer.run();
+}
